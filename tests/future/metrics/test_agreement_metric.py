@@ -64,6 +64,16 @@ def test_disagreement_count(first, second, rate, kappa, disagreements):
     assert res.share.value == pytest.approx(disagreements / len(first))
 
 
+def test_cohens_kappa_with_reference():
+    current = Dataset.from_pandas(pd.DataFrame({"judge_a": [1, 1, 0, 0], "judge_b": [1, 0, 0, 0]}))
+    reference = Dataset.from_pandas(pd.DataFrame({"judge_a": [1, 0, 1, 0], "judge_b": [1, 0, 1, 0]}))
+    metric = CohensKappa(first_column="judge_a", second_column="judge_b")
+    run = Report([metric]).run(current, reference)
+    res = run._context.get_metric_result(metric)
+    assert isinstance(res, SingleValue)
+    assert res.value == pytest.approx(0.5)
+
+
 def test_judge_agreement_breakdown():
     stats = judge_agreement(
         pd.Series([1, 1, 1, 0, 0, 0, 1, 0]),
