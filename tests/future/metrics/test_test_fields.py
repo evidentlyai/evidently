@@ -22,7 +22,10 @@ from evidently.core.metric_types import Metric
 from evidently.core.metric_types import MetricTest
 from evidently.core.metric_types import MetricTestResult
 from evidently.core.metric_types import TestStatus
+from evidently.metrics import AgreementRate
+from evidently.metrics import CohensKappa
 from evidently.metrics import ColumnCorrelationMatrix
+from evidently.metrics import DisagreementCount
 from evidently.metrics import FBetaTopK
 from evidently.metrics import PrecisionTopK
 from evidently.metrics import RecallTopK
@@ -131,6 +134,9 @@ def get_test_field_value_string(metric_type: Type[Metric], test_field_type: Type
 
 
 METRIC_ARGS: Dict[Type[Metric], str] = {
+    AgreementRate: 'first_column="a", second_column="b", ',
+    CohensKappa: 'first_column="a", second_column="b", ',
+    DisagreementCount: 'first_column="a", second_column="b", ',
     CategoryCount: "category=True, ",
     FBetaTopK: "k=1, ",
     HitRate: "k=1, ",
