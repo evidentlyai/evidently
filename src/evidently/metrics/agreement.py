@@ -73,9 +73,12 @@ def judge_agreement(first: pd.Series, second: pd.Series) -> JudgeAgreementStats:
     agreements = int((paired["first"] == paired["second"]).sum())
     agreement_rate = agreements / count
 
-    first_counts = paired["first"].value_counts()
-    second_counts = paired["second"].value_counts()
-    labels = set(first_counts.index) | set(second_counts.index)
+    # Plain dicts: a Series .get() with an integer label against a
+    # string index resolves positionally instead of by label, which
+    # invents marginals when the two sides carry different label types.
+    first_counts = paired["first"].value_counts().to_dict()
+    second_counts = paired["second"].value_counts().to_dict()
+    labels = set(first_counts) | set(second_counts)
     expected_agreement = sum(
         (first_counts.get(label, 0) / count) * (second_counts.get(label, 0) / count) for label in labels
     )
@@ -88,10 +91,14 @@ def judge_agreement(first: pd.Series, second: pd.Series) -> JudgeAgreementStats:
         cohens_kappa = (agreement_rate - expected_agreement) / (1.0 - expected_agreement)
 
     disagreeing = paired[paired["first"] != paired["second"]]
+    # observed=True keeps the breakdown to pairs that actually occur:
+    # with category-dtype labels an unobserved groupby enumerates every
+    # declared category combination, so unused categories would appear
+    # as zero-count pairs, agreeing pairs included.
     disagreements = {
         (first_label, second_label): int(n)
         for (first_label, second_label), n in sorted(
-            disagreeing.groupby(["first", "second"]).size().items(),
+            disagreeing.groupby(["first", "second"], observed=True).size().items(),
             key=lambda item: (-item[1], str(item[0])),
         )
     }

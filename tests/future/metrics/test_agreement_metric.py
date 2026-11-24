@@ -107,3 +107,60 @@ def test_judge_agreement_empty():
 def test_judge_agreement_all_missing():
     with pytest.raises(ValueError, match="no rows"):
         judge_agreement(pd.Series([None, np.nan]), pd.Series([1, None]))
+
+
+def test_judge_agreement_breakdown_ignores_unused_categories():
+    # A category-dtype column can declare categories that no row uses
+    # (a form the dataset parquet round trip preserves); unused
+    # categories must not appear in the disagreement breakdown, not
+    # even with a zero count, and agreeing pairs never belong there.
+    cats = ["x", "y", "z", "w"]
+    stats = judge_agreement(
+        pd.Series(pd.Categorical(["x", "y", "x", "z", "y", "x"], categories=cats)),
+        pd.Series(pd.Categorical(["x", "x", "x", "z", "y", "y"], categories=cats)),
+    )
+    assert stats.count == 6
+    assert stats.agreements == 4
+    assert stats.disagreements == {("x", "y"): 1, ("y", "x"): 1}
+
+
+def test_judge_agreement_breakdown_unused_categories_perfect_agreement():
+    cats = ["x", "y", "z", "w"]
+    stats = judge_agreement(
+        pd.Series(pd.Categorical(["x", "y", "x"], categories=cats)),
+        pd.Series(pd.Categorical(["x", "y", "x"], categories=cats)),
+    )
+    assert stats.disagreements == {}
+
+
+def test_judge_agreement_breakdown_keeps_category_used_by_one_rater():
+    # A category one rater uses and the other does not is a real
+    # disagreement and stays in the breakdown.
+    cats = ["x", "y", "q", "w"]
+    stats = judge_agreement(
+        pd.Series(pd.Categorical(["x", "y", "x", "y"], categories=cats)),
+        pd.Series(pd.Categorical(["x", "q", "q", "y"], categories=cats)),
+    )
+    assert stats.disagreements == {("x", "q"): 1, ("y", "q"): 1}
+
+
+def test_judge_agreement_mixed_label_types_marginals():
+    # Labels of different types on the two sides (integers against
+    # their string spellings) are distinct labels. Chance agreement
+    # must come from each label's own count; with no label shared,
+    # expected agreement is zero and kappa equals the observed rate.
+    stats = judge_agreement(pd.Series([1, 2, 1, 3]), pd.Series(["1", "1", "2", "3"]))
+    assert stats.agreements == 0
+    assert stats.expected_agreement == pytest.approx(0.0)
+    assert stats.cohens_kappa == pytest.approx(0.0)
+
+
+def test_judge_agreement_mixed_label_types_shared_labels():
+    # When some labels are shared across the two sides, their own
+    # counts drive the marginals: first {1: 2, 2: 2}, second
+    # {1: 2, "2": 2}, so expected agreement is (2*2) / 16 = 0.25 and
+    # kappa is 0 at the observed rate of 0.25.
+    stats = judge_agreement(pd.Series([1, 1, 2, 2]), pd.Series([1, "2", 1, "2"]))
+    assert stats.agreements == 1
+    assert stats.expected_agreement == pytest.approx(0.25)
+    assert stats.cohens_kappa == pytest.approx(0.0)
