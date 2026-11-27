@@ -1,7 +1,7 @@
-"""Inter-rater agreement metrics for paired categorical labels.
+"""Inter rater agreement metrics for paired categorical labels.
 
 These metrics compare two columns of categorical labels assigned to the
-same rows -- for example, labels produced by two LLM judges, or by an
+same rows, for example, labels produced by two LLM judges, or by an
 LLM judge and a human reviewer, over an LLM evaluation dataset.
 
 All metrics are deterministic: they are pure functions of the two label
@@ -92,9 +92,9 @@ def judge_agreement(first: pd.Series, second: pd.Series) -> JudgeAgreementStats:
 
     disagreeing = paired[paired["first"] != paired["second"]]
     # observed=True keeps the breakdown to pairs that actually occur:
-    # with category-dtype labels an unobserved groupby enumerates every
+    # with category dtype labels an unobserved groupby enumerates every
     # declared category combination, so unused categories would appear
-    # as zero-count pairs, agreeing pairs included.
+    # as zero count pairs, agreeing pairs included.
     disagreements = {
         (first_label, second_label): int(n)
         for (first_label, second_label), n in sorted(
@@ -126,12 +126,14 @@ TJudgeAgreementMetric = TypeVar("TJudgeAgreementMetric", bound=JudgeAgreementMet
 
 class JudgeAgreementCalculation(SingleValueCalculation[TJudgeAgreementMetric], Generic[TJudgeAgreementMetric]):
     def calculate(self, context: "Context", current_data: Dataset, reference_data: Optional[Dataset]):
+        """Compute the metric value for the current dataset and, when given, the reference dataset."""
         return (
             self._calculate_value(current_data),
             None if reference_data is None else self._calculate_value(reference_data),
         )
 
     def _calculate_value(self, dataset: Dataset):
+        """Compute the agreement statistics for one dataset and return the metric result."""
         stats = judge_agreement(
             dataset.column(self.metric.first_column).data,
             dataset.column(self.metric.second_column).data,
@@ -140,6 +142,7 @@ class JudgeAgreementCalculation(SingleValueCalculation[TJudgeAgreementMetric], G
 
     @abc.abstractmethod
     def extract_value(self, stats: JudgeAgreementStats) -> float:
+        """Return the value this metric takes from the agreement statistics."""
         raise NotImplementedError()
 
 
@@ -161,6 +164,7 @@ class AgreementRate(JudgeAgreementMetric):
 
 class AgreementRateCalculation(JudgeAgreementCalculation[AgreementRate]):
     def extract_value(self, stats: JudgeAgreementStats) -> float:
+        """Return the observed agreement rate from the agreement statistics."""
         return stats.agreement_rate
 
     def display_name(self) -> str:
@@ -172,7 +176,7 @@ class CohensKappa(JudgeAgreementMetric):
 
     Cohen's kappa measures agreement between two raters corrected for
     the agreement expected by chance given their label distributions:
-    1.0 is perfect agreement, 0.0 is chance-level agreement, and
+    1.0 is perfect agreement, 0.0 is chance level agreement, and
     negative values indicate agreement below chance.
 
     Example:
@@ -186,6 +190,7 @@ class CohensKappa(JudgeAgreementMetric):
 
 class CohensKappaCalculation(JudgeAgreementCalculation[CohensKappa]):
     def extract_value(self, stats: JudgeAgreementStats) -> float:
+        """Return Cohen's kappa from the agreement statistics."""
         return stats.cohens_kappa
 
     def display_name(self) -> str:
@@ -213,12 +218,14 @@ class DisagreementCount(CountMetric):
 
 class DisagreementCountCalculation(CountCalculation[DisagreementCount]):
     def calculate(self, context: "Context", current_data: Dataset, reference_data: Optional[Dataset]):
+        """Compute the disagreement count for the current dataset and, when given, the reference dataset."""
         return (
             self._calculate_value(current_data),
             None if reference_data is None else self._calculate_value(reference_data),
         )
 
     def _calculate_value(self, dataset: Dataset):
+        """Compute the agreement statistics for one dataset and return the disagreement count and its share."""
         stats = judge_agreement(
             dataset.column(self.metric.first_column).data,
             dataset.column(self.metric.second_column).data,

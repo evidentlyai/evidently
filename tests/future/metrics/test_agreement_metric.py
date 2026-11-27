@@ -27,7 +27,7 @@ CASES = [
     ([0, 0, 1, 1], [1, 1, 0, 0], 0.0, -1.0, 4),
     # mixed: observed 6/8, expected 1/2, kappa = 0.5
     ([1, 1, 1, 0, 0, 0, 1, 0], [1, 1, 0, 0, 0, 1, 1, 0], 0.75, 0.5, 2),
-    # chance-level agreement: kappa = 0
+    # chance level agreement: kappa = 0
     ([0, 0, 1, 1], [0, 1, 0, 1], 0.5, 0.0, 2),
     # three labels: observed 3/4, expected 7/16, kappa = 5/9
     (["x", "y", "z", "x"], ["x", "y", "x", "x"], 0.75, 5 / 9, 1),
@@ -110,7 +110,7 @@ def test_judge_agreement_all_missing():
 
 
 def test_judge_agreement_breakdown_ignores_unused_categories():
-    # A category-dtype column can declare categories that no row uses
+    # A category dtype column can declare categories that no row uses
     # (a form the dataset parquet round trip preserves); unused
     # categories must not appear in the disagreement breakdown, not
     # even with a zero count, and agreeing pairs never belong there.
