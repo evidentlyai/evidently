@@ -37,15 +37,14 @@ def semantic_similarity_scoring(question: DatasetColumn, context: DatasetColumn,
         return 1 - ((1 - np.dot(left, right) / (np.linalg.norm(left) * np.linalg.norm(right))) / 2)
 
     model = SentenceTransformer(model_id)
-    context_column = context.data.name
-    no_index_context = context.data.reset_index()
+    # explode by row position so scores map back to the right rows, whatever the index labels
+    context_rows = context.data.reset_index(drop=True).explode()
 
     first = model.encode(question.data.fillna(""))
-    context_rows = no_index_context.explode([context_column]).reset_index()
-    second = model.encode(context_rows[context_column].fillna(""))
+    second = model.encode(context_rows.fillna(""))
 
-    scores = pd.Series(data=[[x] for x in second], index=context_rows.index, dtype=object)
-    scind = pd.DataFrame(data={"ind": context_rows["index"], "scores": scores})
+    scores = pd.Series(data=[[x] for x in second], dtype=object)
+    scind = pd.DataFrame(data={"ind": context_rows.index.to_numpy(), "scores": scores})
     rsd = pd.Series([scind.iloc[x]["scores"] for x in scind.groupby("ind").groups.values()])
     pairs: list[tuple[Any, Any]] = list(zip(first, rsd))
     series_data: list[list[float]] = [[normalized_cosine_distance(x, y1[0]) for y1 in y] for x, y in pairs]
@@ -64,9 +63,7 @@ def llm_scoring(
 ) -> DatasetColumn:
     """Compute relevance scores between question and context using LLM."""
     # unwrap data to rows
-    context_column = context.data.name
-    no_index_context = context.data.reset_index()
-    context_rows = no_index_context.explode([context_column]).reset_index()  #
+    context_rows = context.data.reset_index(drop=True).explode()
 
     llm_wrapper: Optional[LLMWrapper]
     # do scoring
@@ -99,12 +96,12 @@ def llm_scoring(
         include_score=True,
         pre_messages=[("system", "You are a judge which evaluates text.")],
     )
-    df = pd.DataFrame({"input": question.data, "context": context.data}).explode("context").reset_index()
+    df = pd.DataFrame({"input": question.data.values, "context": context.data.values}).explode("context")
     questions = template.iterate_messages(df, {"input": "input", "context": "context"})
     results = llm_wrapper.run_batch_sync(questions)
     result_data = pd.DataFrame(results)
     # wrap scoring to lists back
-    scind = pd.DataFrame(data={"ind": context_rows["index"], "scores": result_data["score"]})
+    scind = pd.DataFrame(data={"ind": context_rows.index.to_numpy(), "scores": result_data["score"]})
     rsd = pd.Series(
         [list(scind.iloc[x]["scores"].astype(float)) for x in scind.groupby("ind").groups.values()],
         index=question.data.index,
