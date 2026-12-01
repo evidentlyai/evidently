@@ -477,7 +477,7 @@ def get_drift_for_columns(
         current_correlations = current_data[num_columns].corr()
     else:
         current_correlations = pd.DataFrame(
-            data=np.corrcoef(current_data[num_columns].values, rowvar=False),
+            data=np.corrcoef(current_data[num_columns].to_numpy(dtype=float), rowvar=False),
             columns=num_columns,
             index=num_columns,
         )
@@ -487,7 +487,7 @@ def get_drift_for_columns(
         reference_correlations = reference_data[num_columns].corr()
     else:
         reference_correlations = pd.DataFrame(
-            data=np.corrcoef(reference_data[num_columns].values, rowvar=False),
+            data=np.corrcoef(reference_data[num_columns].to_numpy(dtype=float), rowvar=False),
             columns=num_columns,
             index=num_columns,
         )
