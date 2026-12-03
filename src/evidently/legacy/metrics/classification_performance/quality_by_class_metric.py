@@ -141,12 +141,13 @@ class ClassificationQualityByClassRenderer(MetricRenderer):
         reference_roc_aucs = metric_result.reference.roc_aucs if metric_result.reference is not None else None
 
         metrics_frame = pd.DataFrame(current_metrics)
-        names = metrics_frame.columns.tolist()
-        if columns.target_names is not None and isinstance(columns.target_names, dict):
-            # todo: refactor columns data typing
-            names = [columns.target_names.get(x) or columns.target_names.get(int(x)) for x in names]  # type: ignore
+        display_names = (
+            {str(label): name for label, name in columns.target_names.items()}
+            if isinstance(columns.target_names, dict)
+            else {}
+        )
         z: np.ndarray[Any, Any] = metrics_frame.iloc[:-1].values
-        x = list(map(str, names))
+        x = [display_names.get(str(label), str(label)) for label in metrics_frame.columns]
         y = ["precision", "recall", "f1-score"]
         if current_roc_aucs is not None and len(current_roc_aucs) > 2:
             z = np.append(z, [current_roc_aucs], axis=0)
@@ -175,7 +176,7 @@ class ClassificationQualityByClassRenderer(MetricRenderer):
         if reference_metrics is not None:
             ref_metrics_frame = pd.DataFrame(reference_metrics)
             z = ref_metrics_frame.iloc[:-1].values
-            x = list(map(str, names))
+            x = [display_names.get(str(label), str(label)) for label in ref_metrics_frame.columns]
             y = ["precision", "recall", "f1-score"]
 
             if current_roc_aucs is not None and len(current_roc_aucs) > 2:
