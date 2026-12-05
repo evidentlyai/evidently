@@ -1551,8 +1551,9 @@ class PandasDataset(Dataset):
             or data_definition.categorical_columns is None
             or data_definition.text_columns is None
             or data_definition.numerical_columns is None
-            or data_definition.unknown_columns is None
-            or data_definition.list_columns is None
+                or data_definition.unknown_columns is None
+                or data_definition.list_columns is None
+            )
         ):
             reserved_fields = []
             if data_definition is not None:
