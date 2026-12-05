@@ -1541,11 +1541,13 @@ class PandasDataset(Dataset):
         data_definition: Optional[DataDefinition] = None,
         metadata: Optional[Dict[str, MetadataValueType]] = None,
         tags: Optional[List[str]] = None,
+        infer_columns: bool = True,
     ):
         self._data = data.copy()
-        if (
-            data_definition is None
-            or data_definition.datetime_columns is None
+        if data_definition is None or (
+            infer_columns
+            and (
+                data_definition.datetime_columns is None
             or data_definition.categorical_columns is None
             or data_definition.text_columns is None
             or data_definition.numerical_columns is None
