@@ -68,3 +68,22 @@ def test_map_value_judged_only_scores():
     assert np.isclose(results.current[0], 0.3333333)
     assert np.isclose(results.current[1], 0.3333333)
     assert np.isclose(results.current[2], 0.4444444)
+
+
+def test_map_counts_relevance_at_each_rank_once():
+    # User a has a single relevant item. User b's only hit is at rank two;
+    # ranks are supplied explicitly, in reverse order in the input.
+    frame = pd.DataFrame(
+        {"user_id": ["a", "b", "b"], "prediction": [1, 2, 1], "target": [1, 1, 0]}
+    )
+    metric = MAPKMetric(k=2)
+    report = Report(metrics=[metric])
+    report.run(
+        reference_data=frame.iloc[::-1],
+        current_data=frame,
+        column_mapping=ColumnMapping(recommendations_type=RecomType.RANK),
+    )
+
+    result = metric.get_result()
+    np.testing.assert_allclose(result.current, [0.5, 0.75])
+    np.testing.assert_allclose(result.reference, [0.5, 0.75])
