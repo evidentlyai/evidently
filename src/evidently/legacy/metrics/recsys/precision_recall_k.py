@@ -56,9 +56,11 @@ class PrecisionRecallCalculation(Metric[PrecisionRecallCalculationResult]):
         max_k = min(user_df["size"].max(), max_k)
         res = {}
         for k in range(1, max_k + 1):
-            tp = df[df.preds <= k].groupby("users").target.agg(["sum", "last"])
-            tp.columns = [f"tp_{k}", f"rel_{k}"]
-            user_df = pd.concat([user_df, tp], axis=1).fillna(0)
+            # Only relevance at this rank contributes a new AP/AR term.
+            hits = df.loc[df.preds == k].groupby("users").target.sum()
+            user_df[f"rel_{k}"] = hits.reindex(user_df.index, fill_value=0)
+            previous_hits = user_df[f"tp_{k - 1}"] if k > 1 else 0
+            user_df[f"tp_{k}"] = previous_hits + user_df[f"rel_{k}"]
             user_df[f"precision_{k}"] = user_df[f"tp_{k}"] / np.minimum(user_df["size"], k)
             user_df[f"recall_{k}"] = user_df[f"tp_{k}"] / user_df["all"]
         user_df.replace([np.inf, -np.inf, np.nan], 0, inplace=True)
