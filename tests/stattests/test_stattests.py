@@ -271,7 +271,21 @@ def test_for_multiple_categories_fisher_exact(reference: pd.Series, current: pd.
 def test_mann_whitney() -> None:
     reference = pd.Series([1, 2, 3, 4, 5, 6]).repeat([16, 18, 16, 14, 12, 12])
     current = pd.Series([1, 2, 3, 4, 5, 6]).repeat([16, 16, 16, 16, 16, 8])
-    assert mann_whitney_u_stat_test.func(reference, current, "num", 0.05) == (approx(0.481, abs=1e-2), False)
+    assert mann_whitney_u_stat_test.func(reference, current, "num", 0.05) == (approx(0.963, abs=1e-2), False)
+
+
+def test_mann_whitney_two_sided_detects_downward_shift() -> None:
+    # The docstring promises the two-tailed p-value: a downward shift must be
+    # detected as drift, and identical samples must not halve the p-value.
+    reference = pd.Series(np.linspace(-2, 2, 200))
+    current = reference - 1.0
+    p_value, drift = mann_whitney_u_stat_test.func(reference, current, "num", 0.05)
+    assert drift
+    assert p_value < 0.05
+
+    p_same, drift_same = mann_whitney_u_stat_test.func(reference, reference.copy(), "num", 0.05)
+    assert p_same == approx(1.0)
+    assert not drift_same
 
 
 @pytest.mark.parametrize(
