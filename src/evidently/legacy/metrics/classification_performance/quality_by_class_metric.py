@@ -1,8 +1,6 @@
-from typing import Any
 from typing import List
 from typing import Optional
 
-import numpy as np
 import pandas as pd
 import plotly.figure_factory as ff
 import sklearn
@@ -140,59 +138,39 @@ class ClassificationQualityByClassRenderer(MetricRenderer):
         reference_metrics = metric_result.reference.metrics_dict if metric_result.reference is not None else None
         reference_roc_aucs = metric_result.reference.roc_aucs if metric_result.reference is not None else None
 
-        metrics_frame = pd.DataFrame(current_metrics)
-        names = metrics_frame.columns.tolist()
-        if columns.target_names is not None and isinstance(columns.target_names, dict):
-            # todo: refactor columns data typing
-            names = [columns.target_names.get(x) or columns.target_names.get(int(x)) for x in names]  # type: ignore
-        z: np.ndarray[Any, Any] = metrics_frame.iloc[:-1].values
-        x = list(map(str, names))
-        y = ["precision", "recall", "f1-score"]
-        if current_roc_aucs is not None and len(current_roc_aucs) > 2:
-            z = np.append(z, [current_roc_aucs], axis=0)
-            y.append("roc-auc")
-
-        # change each element of z to type string for annotations
-        z_text = [[str(round(y, 3)) for y in x] for x in z]
-
-        if reference_metrics is not None:
-            cols = 2
-            subplot_titles = ["current", "reference"]
-        else:
-            cols = 1
-            subplot_titles = [""]
-        fig = make_subplots(rows=1, cols=cols, subplot_titles=subplot_titles, shared_yaxes=True)
-        trace = go.Heatmap(
-            z=z,
-            x=x,
-            y=y,
-            text=z_text,
-            texttemplate="%{text}",
-            coloraxis="coloraxis",
+        display_names = (
+            {str(label): name for label, name in columns.target_names.items()}
+            if isinstance(columns.target_names, dict)
+            else {}
         )
-        fig.add_trace(trace, 1, 1)
+        shared_classes = set(current_metrics).intersection(reference_metrics or {})
 
-        if reference_metrics is not None:
-            ref_metrics_frame = pd.DataFrame(reference_metrics)
-            z = ref_metrics_frame.iloc[:-1].values
-            x = list(map(str, names))
+        def build_trace(metrics: dict, roc_aucs: Optional[List[float]]) -> go.Heatmap:
+            # Keep shared classes aligned, then put dataset-only classes at the end.
+            labels = sorted(metrics, key=lambda label: (label not in shared_classes, str(label)))
+            metrics_frame = pd.DataFrame(metrics, columns=labels)
+            rows = ["precision", "recall", "f1"]
             y = ["precision", "recall", "f1-score"]
-
-            if current_roc_aucs is not None and len(current_roc_aucs) > 2:
-                assert reference_roc_aucs is not None
-                z = np.append(z, [reference_roc_aucs], axis=0)
+            if roc_aucs is not None and len(roc_aucs) > 2:
+                # Use the ROC AUC keyed by class rather than the probability-column order.
+                rows.append("roc_auc")
                 y.append("roc-auc")
-
-            z_text = [[str(round(y, 3)) for y in x] for x in z]
-            trace = go.Heatmap(
+            z = metrics_frame.loc[rows].values
+            return go.Heatmap(
                 z=z,
-                x=x,
+                x=[display_names.get(str(label), str(label)) for label in labels],
                 y=y,
-                text=z_text,
+                text=[[str(round(value, 3)) for value in row] for row in z],
                 texttemplate="%{text}",
                 coloraxis="coloraxis",
             )
-            fig.add_trace(trace, 1, 2)
+
+        cols = 2 if reference_metrics is not None else 1
+        subplot_titles = ["current", "reference"] if cols == 2 else [""]
+        fig = make_subplots(rows=1, cols=cols, subplot_titles=subplot_titles, shared_yaxes=True)
+        fig.add_trace(build_trace(current_metrics, current_roc_aucs), 1, 1)
+        if reference_metrics is not None:
+            fig.add_trace(build_trace(reference_metrics, reference_roc_aucs), 1, 2)
         fig.update_layout(coloraxis={"colorscale": "RdBu_r"})
 
         return [
