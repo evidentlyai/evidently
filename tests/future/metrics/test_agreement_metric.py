@@ -31,8 +31,8 @@ CASES = [
     ([0, 0, 1, 1], [0, 1, 0, 1], 0.5, 0.0, 2),
     # three labels: observed 3/4, expected 7/16, kappa = 5/9
     (["x", "y", "z", "x"], ["x", "y", "x", "x"], 0.75, 5 / 9, 1),
-    # both raters constant on the same label: kappa defined as 1.0
-    ([1, 1, 1], [1, 1, 1], 1.0, 1.0, 0),
+    # both raters constant on the same label: kappa is undefined
+    ([1, 1, 1], [1, 1, 1], 1.0, float("nan"), 0),
 ]
 
 
@@ -51,7 +51,27 @@ def test_cohens_kappa(first, second, rate, kappa, disagreements):
     metric = CohensKappa(first_column="judge_a", second_column="judge_b")
     res = run_metric(data, metric)
     assert isinstance(res, SingleValue)
-    assert res.value == pytest.approx(kappa)
+    if np.isnan(kappa):
+        assert np.isnan(res.value)
+    else:
+        assert res.value == pytest.approx(kappa)
+
+
+def test_cohens_kappa_constant_raters_do_not_clear_a_threshold():
+    # Two judges that always say pass agree on every row, including
+    # rows a reviewer marked fail, and that agreement carries no
+    # discrimination. The observed agreement rate stays 1.0, while
+    # kappa is undefined, so it cannot clear a kappa threshold the way
+    # two judges that separate pass from fail and agree perfectly do.
+    constant = judge_agreement(pd.Series(["pass"] * 4), pd.Series(["pass"] * 4))
+    assert constant.agreement_rate == pytest.approx(1.0)
+    assert np.isnan(constant.cohens_kappa)
+    assert not constant.cohens_kappa >= 0.9
+    discriminating = judge_agreement(
+        pd.Series(["pass", "pass", "fail", "fail"]),
+        pd.Series(["pass", "pass", "fail", "fail"]),
+    )
+    assert discriminating.cohens_kappa == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize("first,second,rate,kappa,disagreements", CASES)

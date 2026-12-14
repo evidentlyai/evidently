@@ -39,7 +39,11 @@ class JudgeAgreementStats(NamedTuple):
     expected_agreement: float
     """Agreement expected by chance given the two label distributions."""
     cohens_kappa: float
-    """Cohen's kappa: observed agreement corrected for chance agreement."""
+    """Cohen's kappa: observed agreement corrected for chance agreement.
+
+    NaN when both raters assign every row to the same single label,
+    where kappa is undefined because chance agreement is also perfect.
+    """
     disagreements: Dict[Tuple[object, object], int]
     """Breakdown of disagreeing rows by (first label, second label) pair."""
 
@@ -84,9 +88,13 @@ def judge_agreement(first: pd.Series, second: pd.Series) -> JudgeAgreementStats:
     )
     if expected_agreement >= 1.0:
         # Both raters assign every row to the same single label, so
-        # observed agreement is perfect and kappa is defined as 1.0
-        # (the raw formula is 0 / 0 in this case).
-        cohens_kappa = 1.0
+        # observed agreement and chance agreement are both perfect and
+        # kappa is undefined (the raw formula is 0 / 0 in this case).
+        # Reporting NaN keeps constant raters from clearing a kappa
+        # threshold on agreement that carries no discrimination, while
+        # the observed agreement rate still reports 1.0. This matches
+        # the undefined value scikit-learn reports for a single label.
+        cohens_kappa = float("nan")
     else:
         cohens_kappa = (agreement_rate - expected_agreement) / (1.0 - expected_agreement)
 
@@ -177,7 +185,10 @@ class CohensKappa(JudgeAgreementMetric):
     Cohen's kappa measures agreement between two raters corrected for
     the agreement expected by chance given their label distributions:
     1.0 is perfect agreement, 0.0 is chance level agreement, and
-    negative values indicate agreement below chance.
+    negative values indicate agreement below chance. When both raters
+    assign every row to the same single label, kappa is undefined and
+    the value is NaN, so constant raters do not clear a kappa
+    threshold; use AgreementRate for the observed agreement there.
 
     Example:
     ```python
