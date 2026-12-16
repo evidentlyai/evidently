@@ -1,5 +1,6 @@
 import dataclasses
 import json
+import math
 import pathlib
 import typing
 from datetime import datetime
@@ -13,6 +14,7 @@ from typing import Tuple
 from typing import TypeVar
 from typing import Union
 
+import numpy as np
 import pandas as pd
 from typing_extensions import TypeAlias
 
@@ -55,6 +57,29 @@ from .datasets import PossibleDatasetTypes
 
 TResultType = TypeVar("TResultType", bound=MetricResult)
 T = TypeVar("T", bound=LegacyMetricResult)
+
+
+def _null_non_finite(value):
+    """Replace non-finite floats with None for strict JSON export.
+
+    A metric value can be undefined and reported as NaN in Python, for
+    example Cohen's kappa when both raters use a single label. Bare
+    NaN and Infinity tokens are not valid JSON, so the exported
+    report writes null for such values instead. The full
+    serialization format (`dumps`) is left unchanged so a snapshot
+    still round trips through `Snapshot.loads`.
+    """
+    if isinstance(value, dict):
+        return {key: _null_non_finite(item) for key, item in value.items()}
+    if isinstance(value, np.ndarray):
+        return _null_non_finite(value.tolist())
+    if isinstance(value, list):
+        return [_null_non_finite(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_null_non_finite(item) for item in value)
+    if isinstance(value, (float, np.floating)) and not math.isfinite(value):
+        return None
+    return value
 
 
 class ContextColumnData:
@@ -640,10 +665,13 @@ class Snapshot:
     def json(self) -> str:
         """Export snapshot results as JSON string.
 
+        Non-finite metric values, such as an undefined Cohen's kappa,
+        are exported as null so the result is strict JSON.
+
         Returns:
         * JSON string containing metrics and test results
         """
-        return json.dumps(self.dict(), cls=NumpyEncoder)
+        return json.dumps(_null_non_finite(self.dict()), cls=NumpyEncoder, allow_nan=False)
 
     def save_html(self, filename: Union[str, typing.IO]):
         """Save snapshot as HTML file.
@@ -663,7 +691,7 @@ class Snapshot:
         """
         if isinstance(filename, str):
             with open(filename, "w", encoding="utf-8") as out_file:
-                json.dump(self.dict(), out_file, cls=NumpyEncoder)
+                json.dump(_null_non_finite(self.dict()), out_file, cls=NumpyEncoder, allow_nan=False)
 
     def _to_v1(self):
         from evidently.ui.backport import snapshot_v2_to_v1

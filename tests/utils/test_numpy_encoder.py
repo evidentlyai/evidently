@@ -29,6 +29,12 @@ from evidently.legacy.utils.types import ApproxValue
             )
         ],
         *[(t(1.0), "1.0") for t in (np.double, np.float16, np.float32, np.float64)],
+        # non-finite numpy floats export as null, never bare NaN or
+        # Infinity (np.double and np.float64 subclass float, so the
+        # json encoder writes them before default() is consulted;
+        # report export nulls those in Snapshot.json instead)
+        *[(t(float("nan")), "null") for t in (np.float16, np.float32)],
+        *[(t(float("inf")), "null") for t in (np.float16, np.float32)],
         (np.array([1, 2]), "[1, 2]"),
         (np.bool_(False), "false"),
         (pd.Timedelta(1), '"0 days 00:00:00.000000001"'),

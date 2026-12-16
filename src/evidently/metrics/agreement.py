@@ -189,6 +189,9 @@ class CohensKappa(JudgeAgreementMetric):
     assign every row to the same single label, kappa is undefined and
     the value is NaN, so constant raters do not clear a kappa
     threshold; use AgreementRate for the observed agreement there.
+    The report JSON export writes null for the undefined value, and
+    a threshold check on it fails with a description saying the
+    value is undefined.
 
     Example:
     ```python

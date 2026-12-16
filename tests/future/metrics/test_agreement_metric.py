@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -6,10 +8,14 @@ from evidently.core.datasets import Dataset
 from evidently.core.metric_types import CountValue
 from evidently.core.metric_types import SingleValue
 from evidently.core.report import Report
+from evidently.core.report import _null_non_finite
+from evidently.legacy.tests.base_test import TestStatus
 from evidently.metrics import AgreementRate
 from evidently.metrics import CohensKappa
 from evidently.metrics import DisagreementCount
 from evidently.metrics.agreement import judge_agreement
+from evidently.tests import gte
+from evidently.tests.numerical_tests import _comparison_description
 
 
 def run_metric(data: pd.DataFrame, metric):
@@ -72,6 +78,67 @@ def test_cohens_kappa_constant_raters_do_not_clear_a_threshold():
         pd.Series(["pass", "pass", "fail", "fail"]),
     )
     assert discriminating.cohens_kappa == pytest.approx(1.0)
+
+
+def _run_kappa_report(first, second):
+    data = Dataset.from_pandas(pd.DataFrame({"judge_a": first, "judge_b": second}))
+    kappa = CohensKappa(first_column="judge_a", second_column="judge_b", tests=[gte(0.9)])
+    rate = AgreementRate(first_column="judge_a", second_column="judge_b")
+    return Report([kappa, rate]).run(data, None), kappa, rate
+
+
+def _strict_loads(payload: str):
+    def reject(constant):
+        raise ValueError(f"non-strict JSON constant: {constant}")
+
+    return json.loads(payload, parse_constant=reject)
+
+
+def test_undefined_kappa_exports_as_null_in_strict_json():
+    # The undefined kappa stays NaN in Python, but the report JSON
+    # export must write null for it: a bare NaN token is not strict
+    # JSON and strict parsers reject the whole report. Agreement is
+    # still 100 percent for the always pass pair.
+    run, kappa, rate = _run_kappa_report(["pass"] * 4, ["pass"] * 4)
+    assert np.isnan(run._context.get_metric_result(kappa).value)
+    assert run._context.get_metric_result(rate).value == pytest.approx(1.0)
+    payload = run.json()
+    assert "NaN" not in payload
+    assert "Infinity" not in payload
+    parsed = _strict_loads(payload)
+    values = {metric["metric_name"].split("(")[0]: metric["value"] for metric in parsed["metrics"]}
+    assert values["CohensKappa"] is None
+    assert values["AgreementRate"] == pytest.approx(1.0)
+
+
+def test_undefined_kappa_threshold_check_fails_and_says_undefined():
+    # The kappa threshold check still fails for constant raters, and
+    # its description says the value is undefined instead of
+    # printing a comparison against NaN that never held.
+    run, kappa, _ = _run_kappa_report(["pass"] * 4, ["pass"] * 4)
+    (test_result,) = run._context.get_metric_result(kappa).tests
+    assert test_result.status == TestStatus.FAIL
+    assert "undefined" in test_result.description
+    assert "nan" not in test_result.description.lower()
+    parsed = _strict_loads(run.json())
+    assert parsed["tests"][0]["status"] == TestStatus.FAIL.value
+    assert "undefined" in parsed["tests"][0]["description"]
+
+
+def test_discriminating_perfect_pair_kappa_one_passes_and_exports():
+    # Two raters that separate pass from fail and agree on both
+    # still get kappa 1.0, pass the same threshold check, and export
+    # the numeric value.
+    labels = ["pass", "pass", "fail", "fail"]
+    run, kappa, rate = _run_kappa_report(labels, labels)
+    assert run._context.get_metric_result(kappa).value == pytest.approx(1.0)
+    assert run._context.get_metric_result(rate).value == pytest.approx(1.0)
+    (test_result,) = run._context.get_metric_result(kappa).tests
+    assert test_result.status == TestStatus.SUCCESS
+    assert "Actual value 1.000 >= 0.900" in test_result.description
+    parsed = _strict_loads(run.json())
+    values = {metric["metric_name"].split("(")[0]: metric["value"] for metric in parsed["metrics"]}
+    assert values["CohensKappa"] == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize("first,second,rate,kappa,disagreements", CASES)
@@ -184,3 +251,33 @@ def test_judge_agreement_mixed_label_types_shared_labels():
     assert stats.agreements == 1
     assert stats.expected_agreement == pytest.approx(0.25)
     assert stats.cohens_kappa == pytest.approx(0.0)
+
+
+def test_null_non_finite_covers_numpy_scalars_and_arrays():
+    # NumPy float32 and float16 NaNs are not Python floats, and an
+    # array can carry non-finite entries inside a report value.
+    # Both must export as null, not raise under allow_nan=False.
+    cleaned = _null_non_finite(
+        {
+            "scalar": np.float32(np.nan),
+            "array": np.array([1.0, np.inf, np.nan]),
+            "pair": (np.float16(np.nan), 2.0),
+        }
+    )
+    assert cleaned == {"scalar": None, "array": [1.0, None, None], "pair": (None, 2.0)}
+    assert _strict_loads(json.dumps(cleaned, allow_nan=False))["array"] == [1.0, None, None]
+
+
+def test_undefined_description_covers_numpy_float32_nan():
+    # A metric value held as np.float32 NaN is still undefined, so
+    # the description must not print a comparison against nan.
+    description = _comparison_description(np.float32(np.nan), 0.9)
+    assert "undefined" in description
+    assert "nan" not in description.lower()
+
+
+def test_undefined_description_covers_none_value():
+    # A missing metric value reads as undefined too, rather than
+    # raising while the description is being formatted.
+    description = _comparison_description(None, 0.9)
+    assert "undefined" in description
