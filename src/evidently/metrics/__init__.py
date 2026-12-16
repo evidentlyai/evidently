@@ -27,6 +27,9 @@ snapshot = report.run(dataset, None)
 ```
 """
 
+from .agreement import AgreementRate
+from .agreement import CohensKappa
+from .agreement import DisagreementCount
 from .classification import FNR
 from .classification import FPR
 from .classification import TNR
@@ -113,6 +116,10 @@ from .row_test_summary import RowTestSummary
 __all__ = [
     "GroupBy",
     "RowTestSummary",
+    # agreement metrics
+    "AgreementRate",
+    "CohensKappa",
+    "DisagreementCount",
     # column statistics metrics
     "CategoryCount",
     "ValueDrift",

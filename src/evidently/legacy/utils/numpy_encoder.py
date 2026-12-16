@@ -1,5 +1,6 @@
 import datetime
 import json
+import math
 import typing
 import uuid
 from functools import partial
@@ -18,7 +19,10 @@ _TYPES_MAPPING = (
         (np.int_, np.intc, np.intp, np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64),
         int,
     ),
-    ((np.double, np.float16, np.float32, np.float64), lambda obj: None if obj is np.nan else float(obj)),
+    # Non-finite numpy floats export as null: bare NaN and Infinity
+    # tokens are not valid JSON. An identity check against np.nan
+    # would miss every other NaN object.
+    ((np.double, np.float16, np.float32, np.float64), lambda obj: None if not math.isfinite(obj) else float(obj)),
     ((np.ndarray,), lambda obj: obj.tolist()),
     ((np.bool_), bool),
     ((pd.Timedelta,), str),

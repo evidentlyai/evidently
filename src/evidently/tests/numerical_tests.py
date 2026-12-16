@@ -1,6 +1,9 @@
 import abc
+import math
 from typing import ClassVar
 from typing import Union
+
+import numpy as np
 
 from evidently.core.metric_types import DatasetType
 from evidently.core.metric_types import MetricCalculationBase
@@ -16,6 +19,26 @@ from evidently.core.tests import ApproxValue
 from evidently.core.tests import Reference
 from evidently.core.tests import ThresholdType
 from evidently.core.tests import ThresholdValue
+
+
+def _is_undefined(value) -> bool:
+    """Return True for a NaN metric value or threshold.
+
+    A metric can be undefined and reported as NaN, for example
+    Cohen's kappa when both raters use a single label. Such a value
+    is neither below nor above a threshold, so descriptions say it
+    is undefined instead of printing a comparison that never held.
+    """
+    numeric = value.value if isinstance(value, ApproxValue) else value
+    return numeric is None or (isinstance(numeric, (float, np.floating)) and math.isnan(numeric))
+
+
+def _comparison_description(value: Value, threshold: ThresholdValue) -> str:
+    if _is_undefined(value):
+        return f"Actual value is undefined, so it cannot be compared with {threshold:0.3f}"
+    if _is_undefined(threshold):
+        return f"Actual value {value:0.3f} cannot be compared with an undefined reference value"
+    return f"Actual value {value:0.3f} {'<' if value < threshold else '>='} {threshold:0.3f}"
 
 
 class ComparisonTest(MetricTest):
@@ -40,7 +63,7 @@ class ComparisonTest(MetricTest):
             return MetricTestResult(
                 id=self.__short_name__,
                 name=f"{value.display_name}: {self.__full_name__} {title_threshold}",
-                description=f"Actual value {value.value:0.3f} {'<' if value.value < threshold else '>='} {threshold:0.3f}",
+                description=_comparison_description(value.value, threshold),
                 status=TestStatus.SUCCESS if self.check(value.value, threshold) else TestStatus.FAIL,
                 metric_config=metric.to_metric_config(),
                 test_config=self.dict(),
@@ -113,10 +136,11 @@ class EqualMetricTest(EqualMetricTestBase):
     def to_test(self) -> SingleValueTest:
         def func(context: Context, metric: MetricCalculationBase, value: SingleValue):
             expected, title_expected, is_equal = self.is_equal(context, value)
+            actual = "Actual value is undefined" if _is_undefined(value.value) else f"Actual value {value.value:0.3f}"
             return MetricTestResult(
                 id="eq",
                 name=f"{metric.display_name()}: Equal {title_expected}",
-                description=f"Actual value {value.value:0.3f}"
+                description=f"{actual}"
                 f" {f', but expected {expected:0.3f}' if not is_equal else f' expected {expected:0.3f}'}",
                 status=TestStatus.SUCCESS if is_equal else TestStatus.FAIL,
                 metric_config=metric.to_metric_config(),
@@ -130,10 +154,11 @@ class NotEqualMetricTest(EqualMetricTestBase):
     def to_test(self) -> SingleValueTest:
         def func(context: Context, metric: MetricCalculationBase, value: SingleValue):
             expected, title_expected, is_equal = self.is_equal(context, value)
+            actual = "Actual value is undefined" if _is_undefined(value.value) else f"Actual value {value.value}"
             return MetricTestResult(
                 id="not_eq",
                 name=f"{metric.display_name()}: Not equal {title_expected}",
-                description=f"Actual value {value.value}"
+                description=f"{actual}"
                 f" {f', but expected not {expected:0.3f}' if is_equal else f' not equal to {expected:0.3f}'}",
                 status=TestStatus.SUCCESS if not is_equal else TestStatus.FAIL,
                 metric_config=metric.to_metric_config(),
