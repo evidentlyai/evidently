@@ -1179,6 +1179,8 @@ def iter_mistakes(run: OptimizerRun) -> Iterator[_Row]:
 
     if run.context.has_param(Params.Dataset):
         dataset = run.context.get_param(Params.Dataset, LLMDataset)
+        if dataset.split_masks and LLMDatasetSplit.Train not in dataset.split_masks:
+            return
         train_mask = dataset.get_mask(LLMDatasetSplit.Train)
         preds = last_eval.result.get_predictions(train_mask)
         target = dataset[LLMDatasetSplit.Train].target
