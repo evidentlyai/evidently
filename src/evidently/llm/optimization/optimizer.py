@@ -228,10 +228,7 @@ class LLMDataset(BaseModel):
 
         self.split_masks = {}
 
-        for i, (name, share) in enumerate(shares.items()):
-            if share is None:
-                continue
-
+        for i, (name, share) in enumerate(specified.items()):
             if i == len(specified) - 1:
                 split_indices = remaining_indices
             else:
