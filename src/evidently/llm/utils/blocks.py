@@ -1,6 +1,5 @@
 import inspect
 import json
-import re
 from abc import ABC
 from abc import abstractmethod
 from typing import Any
@@ -8,6 +7,7 @@ from typing import ClassVar
 from typing import Dict
 from typing import Generic
 from typing import List
+from typing import Optional
 from typing import Tuple
 from typing import TypeVar
 from typing import Union
@@ -133,22 +133,20 @@ class NoopOutputFormat(OutputFormatBlock[str]):
         return response
 
 
-_json_pattern = re.compile(r"\{(?:[^{}]|\{[^{}]*\})*\}")
-
-
-def find_largest_json(text):
-    candidates = _json_pattern.findall(text)
-
-    largest_json = None
+def find_largest_json(text: str) -> Optional[Dict[str, Any]]:
+    decoder = json.JSONDecoder()
+    largest_json: Optional[Dict[str, Any]] = None
     max_length = 0
-    for candidate in candidates:
+    pos = text.find("{")
+    while pos != -1:
         try:
-            json_obj = json.loads(candidate)
-            if len(candidate) > max_length:
+            json_obj, end = decoder.raw_decode(text, pos)
+            if isinstance(json_obj, dict) and (end - pos) > max_length:
                 largest_json = json_obj
-                max_length = len(candidate)
+                max_length = end - pos
+            pos = text.find("{", end)
         except json.JSONDecodeError:
-            continue
+            pos = text.find("{", pos + 1)
     return largest_json
 
 
