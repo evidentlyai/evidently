@@ -145,3 +145,10 @@ def test_generate_feature_column_name_dne():
     )
     with pytest.raises(KeyError):
         schema_match.generate_feature(test_data, None)
+
+
+@pytest.mark.parametrize("exact_match", [False, True])
+@pytest.mark.parametrize("value", ["null", "42", "true", '"name"', '["name"]', "[]", None])
+def test_non_object_does_not_match_schema(value, exact_match):
+    feature = JSONSchemaMatch(column_name="arguments", expected_schema={"name": str}, exact_match=exact_match)
+    assert feature.match_json_schema(value) is False

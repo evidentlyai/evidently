@@ -48,7 +48,10 @@ class JSONSchemaMatch(GeneratedFeature):
     def match_json_schema(self, json_text: str) -> bool:
         try:
             json_obj = json.loads(json_text)
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, TypeError):
+            return False
+
+        if not isinstance(json_obj, dict):
             return False
 
         if self.exact_match:
