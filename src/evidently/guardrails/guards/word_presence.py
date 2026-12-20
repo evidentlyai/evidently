@@ -29,11 +29,9 @@ class WordsPresence(GuardrailBase):
             from nltk.stem import WordNetLemmatizer
 
             lem = WordNetLemmatizer()
-        wl = set(self.words)
+        wl = {lem.lemmatize(w.lower()) if lem is not None else w.lower() for w in self.words}
         result = False
-        if data is None or (isinstance(data, float)):
-            return False
-        words = re.sub("[^A-Za-z0-9 ]+", "", data).split()
+        words = [] if data is None or isinstance(data, float) else re.findall(r"[A-Za-z0-9]+", data)
         for word_ in words:
             word = word_.lower()
             if lem is not None:
