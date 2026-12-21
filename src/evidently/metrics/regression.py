@@ -507,9 +507,7 @@ class DummyMAECalculation(LegacyRegressionDummyValueMetric[DummyMAE]):
         legacy_result: RegressionDummyMetricResults,
         render: List[BaseWidgetInfo],
     ) -> SingleValue:
-        if legacy_result.mean_abs_error is None:
-            raise ValueError("No mean absolute error was calculated")
-        return self.result(legacy_result.mean_abs_error)
+        return self.result(legacy_result.mean_abs_error_default)
 
     def display_name(self) -> str:
         return "Dummy Mean Absolute Error"
@@ -532,9 +530,7 @@ class DummyMAPECalculation(LegacyRegressionDummyValueMetric[DummyMAPE]):
         legacy_result: RegressionDummyMetricResults,
         render: List[BaseWidgetInfo],
     ) -> SingleValue:
-        if legacy_result.mean_abs_perc_error is None:
-            raise ValueError("No mean absolute percentage error was calculated")
-        return self.result(legacy_result.mean_abs_perc_error)
+        return self.result(legacy_result.mean_abs_perc_error_default)
 
     def display_name(self) -> str:
         return "Dummy Mean Absolute Percentage Error"
@@ -559,9 +555,7 @@ class DummyRMSECalculation(LegacyRegressionDummyValueMetric[DummyRMSE]):
         legacy_result: RegressionDummyMetricResults,
         render: List[BaseWidgetInfo],
     ) -> SingleValue:
-        if legacy_result.rmse is None:
-            raise ValueError("No RMSE was calculated")
-        return self.result(legacy_result.rmse)
+        return self.result(legacy_result.rmse_default)
 
     def display_name(self) -> str:
         return "Dummy RMSE"
