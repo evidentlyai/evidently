@@ -38,6 +38,34 @@ def test_coverage(k, expected_coverage):
     assert results.current_coverage == expected_coverage
 
 
+@pytest.mark.parametrize(
+    ("reference_train_items", "expected_coverage"),
+    [([3, 4, 8], 1 / 3), (None, 1 / 4)],
+    ids=["reference-catalog", "current-catalog-fallback"],
+)
+def test_reference_coverage_counts_only_top_k_catalog_items(reference_train_items, expected_coverage):
+    current = pd.DataFrame({"user_id": [1] * 3, "item_id": [1, 2, 3], "prediction": [1, 2, 3]})
+    reference = pd.DataFrame({"user_id": [1] * 4, "item_id": [3, 1, 4, 10], "prediction": [1, 2, 3, 4]})
+    additional_data = {"current_train_data": pd.DataFrame({"user_id": [1] * 4, "item_id": [1, 2, 5, 6]})}
+    if reference_train_items is not None:
+        additional_data["reference_train_data"] = pd.DataFrame(
+            {"user_id": [1] * len(reference_train_items), "item_id": reference_train_items}
+        )
+
+    metric = PopularityBias(k=2)
+    report = Report(metrics=[metric])
+    report.run(
+        current_data=current,
+        reference_data=reference,
+        additional_data=additional_data,
+        column_mapping=ColumnMapping(recommendations_type=RecomType.RANK),
+    )
+
+    result = metric.get_result()
+    assert result.current_coverage == pytest.approx(1 / 2)
+    assert result.reference_coverage == pytest.approx(expected_coverage)
+
+
 def test_curr_rank():
     curr = pd.DataFrame(
         {
