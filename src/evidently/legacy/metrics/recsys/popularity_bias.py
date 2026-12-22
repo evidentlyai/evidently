@@ -176,7 +176,7 @@ class PopularityBias(Metric[PopularityBiasResult]):
                 item_id,
             )
 
-            ref_coverage = reference_data[item_id].nunique() / len(ref_user_interacted)
+            ref_coverage = self.get_coverage(self.k, reference_data, ref_user_interacted, prediction_name, item_id)
 
             ref_gini = self.get_gini(self.k, reference_data, prediction_name, item_id)
         current_distr, reference_distr = get_distribution_for_column(
