@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from evidently.legacy.metrics import MRRKMetric
 from evidently.legacy.pipeline.column_mapping import ColumnMapping
@@ -68,3 +69,34 @@ def test_mrr_value_judged_only_scores():
     assert np.isclose(results.current[1], 0.3333333)
     assert np.isclose(results.current[2], 0.3333333)
     assert np.isclose(results.current[3], 0.4444444)
+
+
+@pytest.mark.parametrize(
+    ("current_targets", "k", "expected_reference"),
+    [
+        ([0, 1], 2, [0.0, 0.0, 1 / 3]),
+        ([0, 1, 0, 0], 2, [0.0, 0.0, 1 / 3]),
+        ([0, 1, 0, 0], 4, [0.0, 0.0, 1 / 3, 1 / 3]),
+    ],
+    ids=["shorter-current", "longer-current", "requested-cutoff"],
+)
+def test_mrr_reference_uses_its_own_ranking_length(current_targets, k, expected_reference):
+    current = pd.DataFrame(
+        {
+            "user_id": ["a"] * len(current_targets),
+            "prediction": range(1, len(current_targets) + 1),
+            "target": current_targets,
+        }
+    )
+    reference = pd.DataFrame({"user_id": ["a"] * 3, "prediction": [1, 2, 3], "target": [0, 0, 1]})
+    metric = MRRKMetric(k=k)
+    report = Report(metrics=[metric])
+    report.run(
+        current_data=current,
+        reference_data=reference,
+        column_mapping=ColumnMapping(recommendations_type=RecomType.RANK),
+    )
+
+    result = metric.get_result()
+    assert result.current.tolist() == pytest.approx([0.0] + [0.5] * (len(current) - 1))
+    assert result.reference.tolist() == pytest.approx(expected_reference)
