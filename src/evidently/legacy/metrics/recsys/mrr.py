@@ -53,11 +53,12 @@ class MRRKMetric(Metric[MRRKMetricResult]):
 
     def calculate(self, data: InputData) -> MRRKMetricResult:
         curr, ref = get_curr_and_ref_df(data, self.min_rel_score, self.no_feedback_users, True)
-        max_k = min(curr["preds"].max(), max(10, self.k))
-        current = self.get_values(curr, max_k)
+        max_k = max(10, self.k)
+        current = self.get_values(curr, min(curr["preds"].max(), max_k))
         reference: Optional[pd.Series] = None
         if ref is not None:
-            reference = self.get_values(ref, max_k)
+            ref_max_k = max(self.k, min(ref["preds"].max(), max_k))
+            reference = self.get_values(ref, ref_max_k)
         return MRRKMetricResult(k=self.k, reference=reference, current=current)
 
 
