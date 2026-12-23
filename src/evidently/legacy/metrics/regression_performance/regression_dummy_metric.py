@@ -20,6 +20,25 @@ from evidently.legacy.renderers.html_widgets import table_data
 from evidently.legacy.utils.data_operations import process_columns
 
 
+def _optimal_mape_constant(target: pd.Series) -> float:
+    """Return the constant prediction that minimises MAPE for ``target``.
+
+    MAPE is a weighted absolute-error loss with nonnegative weights
+    ``1 / abs(y)``, so an optimal constant is a weighted median of the
+    nonzero targets ordered by value. Zero targets do not constrain the
+    constant (scikit-learn scores a zero prediction on them as zero error),
+    and an all-zero target is best predicted by zero itself.
+    """
+    nonzero = target[target != 0].to_numpy(dtype=float)
+    if nonzero.size == 0:
+        return 0.0
+    weights = 1.0 / np.abs(nonzero)
+    order = np.argsort(nonzero)
+    sorted_weights = weights[order]
+    idx = np.where(np.cumsum(sorted_weights / sorted_weights.sum()) > 0.5)[0][0]
+    return float(nonzero[order][idx])
+
+
 class RegressionDummyMetricResults(MetricResult):
     class Config:
         type_alias = "evidently:metric_result:RegressionDummyMetricResults"
@@ -82,15 +101,7 @@ class RegressionDummyMetric(Metric[RegressionDummyMetricResults]):
         )
         # mape default values
         # optimal constant for mape
-        s = data.current_data[target_name]
-        inv_y = 1.0 / s[s != 0].values  # type: ignore[operator]
-        w = inv_y / sum(inv_y)  # type: ignore[operator,arg-type]
-        idxs = np.argsort(w)
-        sorted_w = w[idxs]
-        sorted_w_cumsum = np.cumsum(sorted_w)
-        idx = np.where(sorted_w_cumsum > 0.5)[0][0]
-        pos = idxs[idx]
-        dummy_preds = s[s != 0].values[pos]
+        dummy_preds = _optimal_mape_constant(data.current_data[target_name])
 
         mean_abs_perc_error_default = (
             mean_absolute_percentage_error(
@@ -123,15 +134,7 @@ class RegressionDummyMetric(Metric[RegressionDummyMetricResults]):
             )
             # mape default values
             # optimal constant for mape
-            s = data.reference_data[target_name]
-            inv_y = 1.0 / s[s != 0].values  # type: ignore[operator]
-            w = inv_y / sum(inv_y)  # type: ignore[operator,arg-type]
-            idxs = np.argsort(w)
-            sorted_w = w[idxs]
-            sorted_w_cumsum = np.cumsum(sorted_w)
-            idx = np.where(sorted_w_cumsum > 0.5)[0][0]
-            pos = idxs[idx]
-            dummy_preds = s[s != 0].values[pos]
+            dummy_preds = _optimal_mape_constant(data.reference_data[target_name])
 
             mean_abs_perc_error_by_ref = (
                 mean_absolute_percentage_error(
