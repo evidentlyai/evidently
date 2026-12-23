@@ -5,6 +5,7 @@ from typing import Optional
 from typing import Union
 
 import numpy as np
+import pandas as pd
 
 from evidently.core.datasets import AnyDescriptorTest
 from evidently.core.datasets import Dataset
@@ -35,7 +36,12 @@ class TextLength(Descriptor):
 
 
 def _apply(value: Any):
-    """Compute length of value, returning 0 for None or NaN."""
-    if value is None or (isinstance(value, float) and np.isnan(value)):
+    """Compute length of value, returning 0 for None, NaN, or pandas NA."""
+    if (
+        value is None
+        or value is pd.NA
+        or value is pd.NaT
+        or (isinstance(value, (float, np.floating)) and np.isnan(value))
+    ):
         return 0
     return len(value)

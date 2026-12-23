@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from evidently.core.datasets import Dataset
+from evidently.descriptors import TextLength
 from evidently.descriptors import TextMatch
 
 
@@ -76,6 +77,19 @@ def test_contains_all_mode(sample_dataset):
 
     expected = [True, False, False, False, True, False, False, False]
     assert result.data.tolist() == expected
+
+
+def test_text_match_and_text_length_handle_pandas_na():
+    df = pd.DataFrame({"text": pd.Series(["hello NA", pd.NA, None, "clean"], dtype="string")})
+    dataset = Dataset.from_pandas(df)
+
+    match_desc = TextMatch(column_name="text", match_items=["NA"], match_type="contains", case_sensitive=False)
+    length_desc = TextLength(column_name="text")
+    dataset.add_descriptor(match_desc)
+    dataset.add_descriptor(length_desc)
+
+    assert dataset.column(match_desc.alias).data.tolist() == [True, False, False, False]
+    assert dataset.column(length_desc.alias).data.tolist() == [8, 0, 0, 5]
 
 
 def test_not_contains_any_mode(sample_dataset):

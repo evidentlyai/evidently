@@ -56,7 +56,12 @@ class TextMatchProcessor:
 
     def process_text(self, text: str) -> str:
         """Unified text preprocessing pipeline."""
-        if text is None or (isinstance(text, float) and np.isnan(text)):
+        if (
+            text is None
+            or text is pd.NA
+            or text is pd.NaT
+            or (isinstance(text, (float, np.floating)) and np.isnan(text))
+        ):
             return ""
 
         if not isinstance(text, str):
