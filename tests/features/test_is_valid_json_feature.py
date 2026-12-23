@@ -11,6 +11,8 @@ from evidently.legacy.utils.data_preprocessing import create_data_definition
     [
         ('{"test": "abc"}', True),
         ("not json", False),
+        (None, False),
+        ("", False),
     ],
 )
 def test_is_valid_json_feature(item: str, expected: bool):

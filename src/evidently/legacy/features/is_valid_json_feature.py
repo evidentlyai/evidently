@@ -21,6 +21,6 @@ class IsValidJSON(ApplyColumnGeneratedFeature):
     def apply(self, value: Any):
         try:
             json.loads(value)
-        except ValueError:
+        except (ValueError, TypeError):
             return False
         return True

@@ -15,3 +15,14 @@ def test_non_letter_character_percentage():
 
     assert result.equals(pd.DataFrame(dict(column_1=[100 * 3 / 6, 0, 100])))
     assert feature_generator.as_column().display_name == "cl"
+
+
+def test_non_letter_character_percentage_missing_and_empty():
+    feature_generator = NonLetterCharacterPercentage(column_name="column_1")
+    data = pd.DataFrame(dict(column_1=["", None, "abc!"]))
+    result = feature_generator.generate_feature(
+        data=data,
+        data_definition=create_data_definition(None, data, ColumnMapping()),
+    )
+
+    assert result.equals(pd.DataFrame(dict(column_1=[0, 0, 25.0])))

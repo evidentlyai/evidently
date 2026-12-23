@@ -2,8 +2,6 @@ from typing import Any
 from typing import ClassVar
 from typing import Optional
 
-import numpy as np
-
 from evidently.legacy.core import ColumnType
 from evidently.legacy.features.generated_features import ApplyColumnGeneratedFeature
 
@@ -22,7 +20,7 @@ class NonLetterCharacterPercentage(ApplyColumnGeneratedFeature):
 
     def apply(self, value: Any):
         """counts share of characters that are not letters or spaces"""
-        if value is None or (isinstance(value, float) and np.isnan(value)):
+        if not isinstance(value, str) or not value:
             return 0
         non_letters_num = 0
         for ch in value:
