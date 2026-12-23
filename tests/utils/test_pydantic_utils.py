@@ -3,8 +3,10 @@ from typing import Dict
 from typing import Optional
 from typing import Union
 
+import numpy as np
 import pytest
 
+from evidently._pydantic_compat import _VALIDATORS
 from evidently._pydantic_compat import ValidationError
 from evidently._pydantic_compat import parse_obj_as
 from evidently.legacy.base_metric import Metric
@@ -419,3 +421,13 @@ def test_alias_requied():
     class Alias(RequiredAlias):
         class Config:
             type_alias = "alias"
+
+
+def test_np_double_validator():
+    # np_inf_valudator is registered by the decorator but not exported as a module attribute,
+    # so we look the function up in the validator registry.
+    np_double_validators = [
+        validator for type_, validators in _VALIDATORS if type_ is np.double for validator in validators
+    ]
+    assert np_double_validators, "no validator registered for np.double"
+    assert np_double_validators[0](1.5) == 1.5

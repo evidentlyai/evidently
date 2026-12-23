@@ -108,7 +108,7 @@ def dataframe_validator(value):
 
 @pydantic_type_validator(np.double)
 def np_inf_valudator(value):
-    return np.float(value)
+    return float(value)
 
 
 @pydantic_type_validator(np.ndarray)
