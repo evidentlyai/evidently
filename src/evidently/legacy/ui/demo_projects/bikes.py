@@ -41,8 +41,9 @@ def create_data():
         )
         if response.status_code != 200:
             raise ValueError(f"Could not download bike sharing dataset. {response.text}")
-        if response.status_code == 200 and response.headers["content-type"] != "application/zip":
-            raise ValueError(f"Invalid bike sharing dataset content type: {response.headers['content-type']}.")
+        content_type = response.headers.get("content-type")
+        if content_type is not None and content_type != "application/zip":
+            raise ValueError(f"Invalid bike sharing dataset content type: {content_type}.")
         content = response.content
     with zipfile.ZipFile(io.BytesIO(content)) as arc:
         raw_data = pd.read_csv(
