@@ -27,6 +27,9 @@ snapshot = report.run(dataset, None)
 ```
 """
 
+from .agreement import AgreementRate
+from .agreement import CohensKappa
+from .agreement import DisagreementCount
 from .classification import FNR
 from .classification import FPR
 from .classification import TNR
@@ -199,4 +202,8 @@ __all__ = [
     "ColumnCorrelationMatrix",
     # Embeddings
     "EmbeddingsDrift",
+    # rater agreement
+    "AgreementRate",
+    "CohensKappa",
+    "DisagreementCount",
 ]

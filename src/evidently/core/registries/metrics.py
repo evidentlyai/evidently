@@ -109,3 +109,8 @@ register_type_alias(Metric, "evidently.metrics.recsys.UserBias", "evidently:metr
 register_type_alias(Metric, "evidently.core.metric_types.DataframeMetric", "evidently:metric_v2:DataframeMetric")
 
 register_type_alias(Metric, "evidently.metrics.embeddings.EmbeddingsDrift", "evidently:metric_v2:EmbeddingsDrift")
+
+register_type_alias(Metric, "evidently.metrics.agreement.AgreementRate", "evidently:metric_v2:AgreementRate")
+register_type_alias(Metric, "evidently.metrics.agreement.CohensKappa", "evidently:metric_v2:CohensKappa")
+register_type_alias(Metric, "evidently.metrics.agreement.DisagreementCount", "evidently:metric_v2:DisagreementCount")
+register_type_alias(Metric, "evidently.metrics.agreement.PairedLabelMetric", "evidently:metric_v2:PairedLabelMetric")

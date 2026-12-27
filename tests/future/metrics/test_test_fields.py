@@ -22,7 +22,10 @@ from evidently.core.metric_types import Metric
 from evidently.core.metric_types import MetricTest
 from evidently.core.metric_types import MetricTestResult
 from evidently.core.metric_types import TestStatus
+from evidently.metrics import AgreementRate
+from evidently.metrics import CohensKappa
 from evidently.metrics import ColumnCorrelationMatrix
+from evidently.metrics import DisagreementCount
 from evidently.metrics import FBetaTopK
 from evidently.metrics import PrecisionTopK
 from evidently.metrics import RecallTopK
@@ -150,6 +153,9 @@ METRIC_ARGS: Dict[Type[Metric], str] = {
     Personalization: "k=1, ",
     # PopularityBiasMetric: "k=1, ",
     ColumnCorrelationMatrix: 'column_name="a", ',
+    AgreementRate: 'first_column="a", second_column="b", ',
+    CohensKappa: 'first_column="a", second_column="b", ',
+    DisagreementCount: 'first_column="a", second_column="b", ',
 }
 
 SKIP_TEST_TYPES = {ValueDriftTest}
