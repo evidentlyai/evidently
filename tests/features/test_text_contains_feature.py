@@ -143,3 +143,32 @@ def test_item_no_match(case: bool, mode: str, expected: List[bool]):
     expected_df = pd.DataFrame({column_expected: expected})
     assert result.equals(expected_df)
     assert column_name_obj.display_name == f"Text does not contain {mode} of defined items"
+
+
+@pytest.mark.parametrize("feature_cls", [Contains, DoesNotContain])
+@pytest.mark.parametrize(
+    ("items", "case", "expected"),
+    [
+        (["a.b", "C++"], True, [True, False, True, False, False, False]),
+        (["a.b", "C++"], False, [True, False, True, False, True, False]),
+        (["["], True, [False, False, False, False, False, True]),
+    ],
+)
+def test_text_contains_literal_items(feature_cls, items, case, expected):
+    data = pd.DataFrame({"column_1": ["a.b", "axb", "C++", "C", "A.B", "[bracket]"]})
+    feature = feature_cls("column_1", items, case_sensitive=case, mode="any")
+    result = feature.generate_feature(data, create_data_definition(None, data, ColumnMapping()))
+    if feature_cls is DoesNotContain:
+        expected = [not value for value in expected]
+    assert result.iloc[:, 0].tolist() == expected
+
+
+@pytest.mark.parametrize("feature_cls", [Contains, DoesNotContain])
+def test_text_contains_literal_items_with_missing_values(feature_cls):
+    data = pd.DataFrame({"column_1": pd.Series(["ABC", pd.NA, "xyz"], dtype="string")})
+    feature = feature_cls("column_1", ["abc", "def"], case_sensitive=False, mode="any")
+    result = feature.generate_feature(data, create_data_definition(None, data, ColumnMapping()))
+    expected = pd.Series([True, pd.NA, False], dtype="boolean", name=feature._feature_column_name())
+    if feature_cls is DoesNotContain:
+        expected = ~expected
+    pd.testing.assert_series_equal(result.iloc[:, 0], expected)

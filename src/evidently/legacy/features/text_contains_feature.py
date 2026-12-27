@@ -1,3 +1,4 @@
+import re
 from typing import ClassVar
 from typing import List
 from typing import Optional
@@ -42,7 +43,8 @@ class Contains(GeneratedFeature):
 
     def generate_feature(self, data: pd.DataFrame, data_definition: DataDefinition) -> pd.DataFrame:
         if self.mode == "any":
-            calculated = data[self.column_name].str.contains("|".join(self.items), case=self.case_sensitive)
+            pattern = "|".join(re.escape(item) for item in self.items)
+            calculated = data[self.column_name].str.contains(pattern, case=self.case_sensitive)
         elif self.mode == "all":
             calculated = data[self.column_name].apply(lambda x: all(self.comparison(i, x) for i in self.items))
         else:
@@ -93,7 +95,8 @@ class DoesNotContain(GeneratedFeature):
 
     def generate_feature(self, data: pd.DataFrame, data_definition: DataDefinition) -> pd.DataFrame:
         if self.mode == "any":
-            calculated = ~data[self.column_name].str.contains("|".join(self.items), case=self.case_sensitive)
+            pattern = "|".join(re.escape(item) for item in self.items)
+            calculated = ~data[self.column_name].str.contains(pattern, case=self.case_sensitive)
         elif self.mode == "all":
             calculated = ~data[self.column_name].apply(lambda x: all(self.comparison(i, x) for i in self.items))
         else:
