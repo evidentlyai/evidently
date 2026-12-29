@@ -320,3 +320,42 @@ def test_regression_preset(regression_sample_dataset):
     report = Report([RegressionPreset()])
     snapshot = report.run(regression_sample_dataset, regression_sample_dataset)
     assert snapshot is not None
+
+
+@pytest.mark.parametrize("offset, expected_status", [(1, "SUCCESS"), (100, "FAIL")])
+def test_default_rmse_compares_against_constant_prediction(offset, expected_status):
+    from evidently.metrics import RMSE
+    from evidently.metrics import DummyRMSE
+
+    target = pd.Series(range(10, 101, 10))
+    frame = pd.DataFrame({"target": target, "prediction": target + offset})
+    data = Dataset.from_pandas(frame, data_definition=DataDefinition(regression=[Regression()]))
+
+    baseline = Report([DummyRMSE()]).run(data).dict()["metrics"][0]["value"]
+    assert baseline == pytest.approx(target.std(ddof=0))
+    check = Report([RMSE()], include_tests=True).run(data).dict()["tests"][0]
+    assert check["status"].value == expected_status
+
+
+@pytest.mark.parametrize("offset, expected_status", [(1, "SUCCESS"), (100, "FAIL")])
+def test_default_error_checks_use_the_named_regression_baseline(offset, expected_status):
+    from evidently.metrics import MAE
+    from evidently.metrics import MAPE
+    from evidently.metrics import RMSE
+
+    target = pd.Series(range(10, 101, 10))
+    frame = pd.DataFrame(
+        {"target": 100, "prediction": 101, "named_target": target, "named_prediction": target + offset}
+    )
+    data = Dataset.from_pandas(
+        frame,
+        data_definition=DataDefinition(
+            regression=[
+                Regression(),
+                Regression(name="named", target="named_target", prediction="named_prediction"),
+            ]
+        ),
+    )
+    metrics = [MAE(regression_name="named"), MAPE(regression_name="named"), RMSE(regression_name="named")]
+    checks = Report(metrics, include_tests=True).run(data).dict()["tests"]
+    assert [check["status"].value for check in checks] == [expected_status] * len(metrics)
