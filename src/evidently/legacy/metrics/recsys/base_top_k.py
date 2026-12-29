@@ -20,6 +20,20 @@ from evidently.legacy.renderers.html_widgets import plotly_figure
 from evidently.legacy.utils.visualizations import plot_metric_k
 
 
+def _value_at_k(values, k: int) -> float:
+    """Value of a top-k metric at ``k``.
+
+    The computed series can be shorter than ``k`` when the data contains
+    fewer recommendation ranks than ``k`` (see #1233); in that case the
+    value at the largest available rank is the metric value at ``k``.
+    Series are indexed either from 0 or from 1 depending on the metric.
+    """
+    if isinstance(values, list):
+        return values[min(k - 1, len(values) - 1)]
+    index = (k - 1) if min(values.index) == 0 else k
+    return values[min(index, max(values.index))]
+
+
 class TopKMetricResult(MetricResult):
     class Config:
         type_alias = "evidently:metric_result:TopKMetricResult"
@@ -43,13 +57,14 @@ class TopKMetricResult(MetricResult):
         reference: Optional[pd.Series] = None,
         reference_value: Optional[float] = None,
     ):
-        index = (k - 1) if isinstance(current, list) or min(current.index) == 0 else k
         super().__init__(
             k=k,
             current=current,
-            current_value=current_value if current_value is not None else current[index],
+            current_value=current_value if current_value is not None else _value_at_k(current, k),
             reference=reference,
-            reference_value=reference_value if reference_value is not None or reference is None else reference[index],
+            reference_value=reference_value
+            if reference_value is not None or reference is None
+            else _value_at_k(reference, k),
         )
 
 
@@ -96,10 +111,11 @@ class TopKMetricRenderer(MetricRenderer):
     def render_html(self, obj: TopKMetric) -> List[BaseWidgetInfo]:
         metric_result = obj.get_result()
         k = metric_result.k
-        index = (k - 1) if min(metric_result.current.index) == 0 else k
-        counters = [CounterData.float(label="current", value=metric_result.current[index], precision=3)]
+        counters = [CounterData.float(label="current", value=_value_at_k(metric_result.current, k), precision=3)]
         if metric_result.reference is not None:
-            counters.append(CounterData.float(label="reference", value=metric_result.reference[index], precision=3))
+            counters.append(
+                CounterData.float(label="reference", value=_value_at_k(metric_result.reference, k), precision=3)
+            )
         fig = plot_metric_k(metric_result.current, metric_result.reference, self.yaxis_name)
         header_part = " No feedback users included."
         if not obj.no_feedback_users:
