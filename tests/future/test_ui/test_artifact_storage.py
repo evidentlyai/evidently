@@ -296,3 +296,18 @@ async def test_get_nonexistent_artifact_version(request, storage, test_project_i
     # Also test getting version by version number
     retrieved = await storage_instance.get_artifact_version_by_version(artifact.id, 999)
     assert retrieved is None
+
+
+@pytest.mark.parametrize("storage", ["file_storage", "sql_storage"])
+@pytest.mark.asyncio
+async def test_add_duplicate_artifact_version_fails(request, storage, test_project_id, sample_artifact, sample_content):
+    """Test that a version number can't be reused within an artifact."""
+    storage_instance = request.getfixturevalue(storage)
+    artifact = await storage_instance.add_artifact(test_project_id, sample_artifact)
+    await storage_instance.add_artifact_version(artifact.id, ArtifactVersion(version=1, content=sample_content))
+
+    with pytest.raises(ValueError, match="Version 1 already exists"):
+        await storage_instance.add_artifact_version(artifact.id, ArtifactVersion(version=1, content=sample_content))
+
+    versions = await storage_instance.list_artifact_versions(artifact.id)
+    assert [v.version for v in versions] == [1]

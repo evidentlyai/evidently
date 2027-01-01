@@ -152,6 +152,8 @@ class FileArtifactStorage(ArtifactStorage):
         artifact = await self.get_artifact(artifact_id)
         if not artifact:
             raise ArtifactNotFound()
+        if await self.get_artifact_version_by_version(artifact_id, artifact_version.version):
+            raise ValueError(f"Version {artifact_version.version} already exists for artifact {artifact_id}")
         artifact_version.id = new_id()
         artifact_version.artifact_id = artifact_id
         path = self._get_version_path(artifact.project_id, artifact_id, artifact_version.id)
