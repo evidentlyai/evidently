@@ -50,7 +50,7 @@ pnpm code-check --fix  # check and apply appropriate diff (where possible)
 
 ## Run Service
 
-For now you have to have [evidently ui](https://docs.evidentlyai.com/user-guide/monitoring/monitoring_ui) (as a backend) running on `localhost:8000`
+For now you have to have [evidently ui](https://docs.evidentlyai.com/docs/setup/self-hosting) (as a backend) running on `localhost:8000`
 
 ```shell
 # inside service folder
